@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> Code Translator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+
+        textarea::-webkit-scrollbar {
+            width: 8px;
+        }
+        textarea::-webkit-scrollbar-thumb {
+            background-color: #3b82f6;
+            border-radius: 4px;
+        }
+        textarea::-webkit-scrollbar-track {
+            background-color: #e5e7eb;
+        }
+        .score-bar-track {
+            background-color: #e5e7eb;
+        }
+        .score-bar-fill {
+            transition: width 0.6s ease-in-out, background-color 0.6s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8 font-sans">
+<script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                fontFamily: {
+                    sans: ['Inter', 'sans-serif'],
+                },
+            }
+        }
+    }
+</script>
+<div class="max-w-6xl mx-auto">
+    <header class="text-center mb-10">
+        <h1 class="text-4xl font-extrabold text-gray-900 mb-2">Code Translator</h1>
+        <p class="text-lg text-gray-500">Semantic-preserving translation with validation scoring.</p>
+    </header>
+
+    <div class="bg-white p-6 rounded-xl shadow-2xl border border-gray-100">
+
+        <div class="flex flex-col md:flex-row gap-6 mb-6">
+            <!-- Source Language Selector -->
+            <div class="w-full md:w-1/2">
+                <label for="sourceLang" class="block text-sm font-medium text-gray-700 mb-1">Source Language</label>
+                <select id="sourceLang" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out">
+                    <option value="javascript" selected>JavaScript</option>
+                    <option value="python">Python</option>
+                    <option value="java">Java</option>
+                    <option value="cpp">C++</option>
+                    <option value="go">Go</option>
+                    <option value="typescript">TypeScript</option>
+                </select>
+            </div>
+
+            <!-- Target Language Selector -->
+            <div class="w-full md:w-1/2">
+                <label for="targetLang" class="block text-sm font-medium text-gray-700 mb-1">Target Language</label>
+                <select id="targetLang" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out">
+                    <option value="python">Python</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="java">Java</option>
+                    <option value="cpp">C++</option>
+                    <option value="go">Go</option>
+                    <option value="typescript">TypeScript</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Code Input Areas -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <!-- Source Code Input -->
+            <div>
+                <label for="sourceCode" class="block text-sm font-medium text-gray-700 mb-2">Source Code</label>
+                <textarea id="sourceCode" rows="15" placeholder="Enter your code here..." class="w-full p-4 border border-gray-300 rounded-lg shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none transition duration-150 ease-in-out font-mono text-sm">function sayHello(name) {
+    console.log("Hello, " + name + "!");
+}
+sayHello("World");</textarea>
+            </div>
+
+            <!-- Translated Code Output -->
+            <div>
+                <label for="translatedCode" class="block text-sm font-medium text-gray-700 mb-2">Translated Code</label>
+                <textarea id="translatedCode" rows="15" placeholder="Translated code will appear here..." readonly class="w-full p-4 bg-gray-50 border border-gray-300 rounded-lg shadow-inner focus:outline-none resize-none font-mono text-sm"></textarea>
+            </div>
+        </div>
+
+        <!-- Controls and Status -->
+        <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-4">
+            <button
+                    id="translateBtn"
+                    class="w-full sm:w-auto px-6 py-3 text-lg font-semibold text-white bg-blue-600 rounded-full shadow-lg hover:bg-blue-700 transition duration-300 ease-in-out transform hover:scale-105 active:scale-100 disabled:bg-blue-400 disabled:cursor-not-allowed"
+            >
+                Translate Code
+            </button>
+            <div id="statusMessage" class="text-sm font-medium text-gray-600 text-center sm:text-right transition-opacity duration-300">
+                Ready to translate.
+            </div>
+        </div>
+
+        <!-- Semantic Validation Panel (hidden until a result arrives) -->
+        <div id="validationPanel" class="hidden border-t border-gray-200 pt-5 mt-2">
+            <h2 class="text-sm font-semibold text-gray-700 mb-3">Semantic Preservation Validation</h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <!-- Confidence Score -->
+                <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span class="text-xs font-medium text-gray-500 uppercase tracking-wide">Confidence Score</span>
+                        <span id="confidenceValue" class="text-lg font-bold text-gray-900">--%</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full score-bar-track overflow-hidden">
+                        <div id="confidenceBar" class="h-2 rounded-full score-bar-fill" style="width: 0; background-color:#9ca3af;"></div>
+                    </div>
+                </div>
+
+                <!-- Vector Similarity -->
+                <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                    <div class="flex justify-between items-baseline mb-1">
+                        <span class="text-xs font-medium text-gray-500 uppercase tracking-wide">Vector Similarity</span>
+                        <span id="similarityValue" class="text-lg font-bold text-gray-900">--</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full score-bar-track overflow-hidden">
+                        <div id="similarityBar" class="h-2 rounded-full score-bar-fill" style="width: 0; background-color:#9ca3af;"></div>
+                    </div>
+                </div>
+
+                <!-- Logic Consistency -->
+                <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 flex flex-col justify-between">
+                    <span class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Logic Consistency</span>
+                    <span id="logicBadge" class="inline-flex items-center w-fit px-3 py-1 rounded-full text-sm font-semibold bg-gray-200 text-gray-600">
+                            Pending
+                        </span>
+                </div>
+            </div>
+
+            <!-- Overall Pass / Fail banner -->
+            <div id="overallBanner" class="hidden rounded-lg px-4 py-3 text-sm font-medium mb-4"></div>
+
+            <!-- Functional Summary -->
+            <details class="mb-3">
+                <summary class="cursor-pointer text-sm font-medium text-blue-700 hover:text-blue-800">Functional Summary (Original Code)</summary>
+                <p id="functionalSummaryText" class="text-sm text-gray-600 mt-2 leading-relaxed"></p>
+            </details>
+
+            <!-- Comparison Note -->
+            <details>
+                <summary class="cursor-pointer text-sm font-medium text-blue-700 hover:text-blue-800">Validator Comparison Note</summary>
+                <p id="comparisonNoteText" class="text-sm text-gray-600 mt-2 leading-relaxed"></p>
+            </details>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const translateBtn = document.getElementById('translateBtn');
+    const sourceCodeInput = document.getElementById('sourceCode');
+    const sourceLangSelect = document.getElementById('sourceLang');
+    const targetLangSelect = document.getElementById('targetLang');
+    const translatedCodeOutput = document.getElementById('translatedCode');
+    const statusMessage = document.getElementById('statusMessage');
+
+    const validationPanel = document.getElementById('validationPanel');
+    const confidenceValue = document.getElementById('confidenceValue');
+    const confidenceBar = document.getElementById('confidenceBar');
+    const similarityValue = document.getElementById('similarityValue');
+    const similarityBar = document.getElementById('similarityBar');
+    const logicBadge = document.getElementById('logicBadge');
+    const overallBanner = document.getElementById('overallBanner');
+    const functionalSummaryText = document.getElementById('functionalSummaryText');
+    const comparisonNoteText = document.getElementById('comparisonNoteText');
+
+    const apiUrl = '/translate';
+
+    /**
+     * Cleans the translated code by removing common markdown block wrappers.
+     */
+    function cleanCodeOutput(code, lang) {
+        if (!code) return '';
+        const markdownRegex = new RegExp(`^\`\`\`\\s*${lang}?|^\`\`\`$`, 'gim');
+        return code.replace(markdownRegex, '').trim();
+    }
+
+    /**
+     * Utility function to display a status message.
+     */
+    function updateStatus(message, type = 'info') {
+        let color = 'text-gray-600';
+        if (type === 'error') color = 'text-red-600';
+        if (type === 'success') color = 'text-green-600';
+        if (type === 'warning') color = 'text-orange-600';
+
+        statusMessage.className = `text-sm font-medium ${color} text-center sm:text-right transition-opacity duration-300`;
+        statusMessage.innerHTML = message;
+    }
+
+    /**
+     * Picks a color for a 0-100 score: red/orange/green.
+     */
+    function colorForScore(score0to100) {
+        if (score0to100 >= 80) return '#16a34a';   // green-600
+        if (score0to100 >= 50) return '#f59e0b';   // amber-500
+        return '#dc2626';                          // red-600
+    }
+
+    /**
+     * Renders the validation panel from the pipeline's `validation` object.
+     */
+    function renderValidation(validation, functionalSummary) {
+        if (!validation) {
+            validationPanel.classList.add('hidden');
+            return;
+        }
+
+        validationPanel.classList.remove('hidden');
+
+        // Confidence score
+        const confidence = Math.round(validation.confidenceScore ?? 0);
+        confidenceValue.textContent = `${confidence}%`;
+        confidenceBar.style.width = `${confidence}%`;
+        confidenceBar.style.backgroundColor = colorForScore(confidence);
+
+        // Vector similarity (0-1 -> shown as 0-100 bar, value shown as decimal)
+        const similarity = validation.vectorSimilarity ?? 0;
+        const similarityPct = Math.round(similarity * 100);
+        similarityValue.textContent = similarity.toFixed(3);
+        similarityBar.style.width = `${similarityPct}%`;
+        similarityBar.style.backgroundColor = colorForScore(similarityPct);
+
+        // Logic consistency badge
+        if (validation.logicConsistent) {
+            logicBadge.textContent = 'Consistent';
+            logicBadge.className = 'inline-flex items-center w-fit px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-700';
+        } else {
+            logicBadge.textContent = 'Inconsistent';
+            logicBadge.className = 'inline-flex items-center w-fit px-3 py-1 rounded-full text-sm font-semibold bg-red-100 text-red-700';
+        }
+
+        // Overall pass/fail banner
+        overallBanner.classList.remove('hidden');
+        if (validation.passed) {
+            overallBanner.textContent = '✅ Semantic preservation check passed — transformed code is considered behaviorally equivalent.';
+            overallBanner.className = 'rounded-lg px-4 py-3 text-sm font-medium mb-4 bg-green-50 text-green-800 border border-green-200';
+        } else {
+            overallBanner.textContent = '⚠️ Semantic preservation check below threshold — review the transformed code before trusting it.';
+            overallBanner.className = 'rounded-lg px-4 py-3 text-sm font-medium mb-4 bg-orange-50 text-orange-800 border border-orange-200';
+        }
+
+        // Details
+        functionalSummaryText.textContent = functionalSummary || 'No summary returned.';
+        comparisonNoteText.textContent = validation.comparisonNote || 'No comparison note returned.';
+    }
+
+    /**
+     * Handles the code translation process.
+     */
+    async function translateCode() {
+        const code = sourceCodeInput.value.trim();
+        const sourceLang = sourceLangSelect.value;
+        const targetLang = targetLangSelect.value;
+
+        if (!code) {
+            updateStatus('Please enter some code to translate.', 'error');
+            return;
+        }
+
+        if (sourceLang === targetLang) {
+            updateStatus('Source and Target languages must be different.', 'warning');
+            return;
+        }
+
+        translateBtn.disabled = true;
+        translatedCodeOutput.value = '';
+        validationPanel.classList.add('hidden');
+        overallBanner.classList.add('hidden');
+        updateStatus('Stage 1/3: Generating functional summary...', 'info');
+
+        try {
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ code, sourceLang, targetLang })
+            });
+
+            updateStatus('Stage 2-3/3: Transforming and validating...', 'info');
+
+            const data = await response.json();
+
+            if (response.ok) {
+                translatedCodeOutput.value = cleanCodeOutput(data.translatedCode, targetLang);
+                updateStatus(
+                    `Translation successful. Model used: <span class="text-blue-600">${data.modelUsed}</span>`,
+                    'success'
+                );
+                renderValidation(data.validation, data.functionalSummary);
+            } else {
+                updateStatus(`Translation failed: ${data.error || 'Unknown server error.'}`, 'error');
+            }
+
+        } catch (error) {
+            console.error("Fetch Error:", error);
+            updateStatus('An error occurred while connecting to the server.', 'error');
+        } finally {
+            translateBtn.disabled = false;
+        }
+    }
+
+    // Initialize with a default translation example
+    window.onload = () => {
+        sourceLangSelect.value = 'javascript';
+        targetLangSelect.value = 'python';
+        updateStatus('Ready. Translate code to see semantic validation results.', 'info');
+    };
+
+    translateBtn.addEventListener('click', translateCode);
+</script>
+</body>
+</html>
